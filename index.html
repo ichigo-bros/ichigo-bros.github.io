@@ -131,7 +131,7 @@
   .pack-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; }
   .pack {
     border: 1px solid var(--line); border-radius: 18px; padding: 30px 32px;
-    background: var(--cream);
+    background: var(--cream); min-width: 0; /* 狭い画面（320px）で画像の幅に引っぱられて横にはみ出すのを防ぐ */
   }
   .pack-img {
     margin: -30px -32px 20px; height: 250px; overflow: hidden;
@@ -376,7 +376,8 @@
     .of-grid { grid-template-columns: 1fr; }
     .insta-grid { grid-template-columns: repeat(3, 1fr); }
     .order-form { padding: 28px 20px; }
-    nav a:not(.cta) { display: none; }
+    nav a:not(.cta):not([href="#info"]) { display: none; } /* スマホでもアクセス（地図・駐車場）へすぐ移動できるよう残す */
+    nav a[href="#info"] { margin-left: 0; margin-right: 14px; font-weight: 700; }
   }
 
   [hidden] { display: none !important; }
@@ -403,9 +404,11 @@
   .message-preview .btn { margin: 8px 4px 0 0; }
   .info-table, .legal table { overflow-wrap: anywhere; }
   .flow-lead { text-align: center; margin-bottom: 20px; }
+  @media (max-width: 350px) { nav a[href="#info"] { display: none; } } /* 1行に収まらない幅ではヘッダーが2段になるため省く */
   @media (max-width: 480px) {
-    .header-inner { padding: 12px; gap: 10px; flex-wrap: wrap; }
-    .logo { font-size: 18px; }
+    .header-inner { padding: 12px; gap: 6px; flex-wrap: wrap; }
+    .logo { font-size: 16px; }
+    nav a[href="#info"] { font-size: 12px; margin-right: 8px; }
     nav .cta { margin-left: 0; padding: 10px 12px; font-size: 12px; display: inline-block; }
     .order-form { padding: 24px 14px; }
     .of-pair { grid-template-columns: 1fr; gap: 0; }
@@ -801,7 +804,7 @@
       <tr><th>お支払い方法</th><td>直売所：現金支払い<br>配送：銀行振込／代金引換（お届け時の現金・カード・電子マネー払い）</td></tr>
       <tr><th>商品代金以外の必要金額</th><td>送る場合、送料。<br>代金引換（お届け時カード払い・電子マネー払いを含む）の場合、代引き手数料。<br>銀行振込の場合、振込手数料。</td></tr>
       <tr><th>販売数量</th><td>レギュラー・SP・DXは1パックから。お徳用は直売所限定です。</td></tr>
-      <tr><th>お申込み有効期限</th><td>7日以内にお願いいたします。7日間入金がない場合は、キャンセルとさせていただきます。</td></tr>
+      <tr><th>お申込み有効期限</th><td>銀行振込の場合は、農園からのご注文確認のご連絡日から7日以内にお振込みをお願いいたします。期間内にご入金が確認できない場合は、キャンセルとさせていただきます。<br>代金引換の場合は、商品のお届け時にお支払いください。</td></tr>
       <tr><th>商品引渡し時期</th><td id="legal-shipping">現在はご注文受付を休止しています。</td></tr>
       <tr><th>商品引渡し方法</th><td>当方にて手配後、運送会社による配送</td></tr>
       <tr><th>返品・交換・返金について</th><td><strong>対象</strong><br>いちごの腐れ・カビ等の問題、商品の間違い、配送途中の破損などの事故がございましたら、当農園までご連絡ください。<br><br><strong>交換</strong><br>送料・手数料ともに当農園負担で、早急に新品をお送りします。<br><br><strong>返金をご希望の場合</strong><br>いちごの腐れ・カビ等の問題、商品の間違いの場合は、お届けから24時間以内に、当該の写真を添付してメールで返金をご依頼ください。3日以内にご購入代金をご指定の口座へお振り込みいたします。</td></tr>
@@ -820,10 +823,10 @@
   <p style="margin-top:24px; font-size:11.5px;">© いちご兄弟農園</p>
 </footer>
 
-<script src="site-config.js?v=20261125c" defer></script>
-<script src="shipping.js?v=20261125c" defer></script>
-<script src="site.js?v=20261125c" defer></script>
-<script src="gallery.js?v=20261125c" defer></script>
+<script src="site-config.js?v=20261202b" defer></script>
+<script src="shipping.js?v=20261202b" defer></script>
+<script src="site.js?v=20261202b" defer></script>
+<script src="gallery.js?v=20261202b" defer></script>
 
 </body>
 </html>

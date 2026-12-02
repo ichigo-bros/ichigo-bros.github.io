@@ -24,8 +24,9 @@
   const isPriced = p => Number.isFinite(p.price) && p.price >= 0;
   const allPriced = config.products.every(isPriced);
   const anyPriced = config.products.some(isPriced); // 準備中の商品があっても、価格の決まった商品は注文できる
+  const anyShippable = config.products.some(p => names[p.group] && isPriced(p)); // 配送フォームに出る商品の価格があるか（お徳用は直売限定のため数えない）
   const priceText = p => isPriced(p) ? yen(p.price) : '準備中';
-  const enabled = () => sale !== 'paused' && anyPriced;
+  const enabled = () => sale !== 'paused' && anyShippable;
   const shippingGuide = '日時指定も承ります（ご希望に添えない場合もあります）。ご指定がない場合は、準備ができ次第、最短で発送いたします。';
   const comingSoon = allPriced ? '' : (config.comingSoon || '');
   const stateText = {
@@ -34,8 +35,10 @@
     preorder: { notice: '🍓 いちごのご予約を受け付けています。' + config.reservationShipping, cta: 'ご予約はこちら', mail: 'メールで予約する', copy: '予約文をコピーする', shipping: config.reservationShipping }
   }[sale];
 
-  if (!anyPriced && sale !== 'paused') {
-    Object.assign(stateText, { notice: '🍓 商品価格は準備中です。ご注文受付の再開までお待ちください。', cta: '商品価格は準備中', mail: '価格準備中', copy: '価格準備中', shipping: '商品価格は準備中のため、ご注文受付・発送を休止しています。' });
+  if (!anyShippable && sale !== 'paused') {
+    Object.assign(stateText, anyPriced
+      ? { notice: '🍓 現在は直売所での販売のみです。配送のご注文は準備ができ次第お知らせします。', cta: '配送は準備中', mail: '配送は準備中', copy: '配送は準備中', shipping: '配送のご注文は準備中です。直売所での販売をご利用ください。' }
+      : { notice: '🍓 商品価格は準備中です。ご注文受付の再開までお待ちください。', cta: '商品価格は準備中', mail: '価格準備中', copy: '価格準備中', shipping: '商品価格は準備中のため、ご注文受付・発送を休止しています。' });
   }
   document.querySelector('[data-price-notice]').textContent = !anyPriced ? '全商品の価格は準備中です。価格が決まり次第お知らせします。送料は注文フォームでご確認いただけます。' : allPriced ? '表示価格はすべて税込です。ご希望があれば紅白で詰めることもできます。' : '表示価格はすべて税込です。「準備中」の商品は、準備ができ次第販売します。';
 
@@ -82,7 +85,7 @@
   $('sales-notice').textContent = stateText.notice.replace('🍓 ', '');
   document.querySelectorAll('[data-order-cta]').forEach(el => { el.textContent = stateText.cta; });
   document.querySelectorAll('[data-shipping-guide]').forEach(el => { el.textContent = stateText.shipping; });
-  $('legal-shipping').textContent = sale === 'selling' && anyPriced ? shippingGuide : stateText.shipping;
+  $('legal-shipping').textContent = sale === 'selling' && anyShippable ? shippingGuide : stateText.shipping;
   $('flow-title').textContent = sale === 'preorder' ? 'ご予約からお届けまで（配送）' : sale === 'paused' ? '販売再開・ご注文のご案内' : 'ご購入までの流れ（配送）';
   $('order-title').textContent = sale === 'preorder' ? '📝 かんたん予約フォーム' : '📝 かんたん注文フォーム';
   $('order-lead').textContent = enabled() ? '品種ごとに数量とお届け先を入力してください。メールまたはInstagram DMを送信した時点で、農園に内容が届きます。' : stateText.shipping + ' 現在はメール用の注文文作成・DM用コピーをご利用いただけません。';
@@ -91,13 +94,17 @@
   $('of-mail').disabled = $('of-copy').disabled = !enabled();
   $('send-help').textContent = enabled()
     ? '入力だけでは注文は送信されません。作成した内容を確認して、メールまたはInstagram DMで送信してください。'
-    : (!anyPriced ? '商品価格は準備中です。メール・コピーのボタンはご利用いただけません。' : '現在は受付休止中のため、メール・コピーのボタンはご利用いただけません。') + (sale === 'paused' ? '次回は' + config.reopening : '');
+    : (sale === 'paused' ? '現在は受付休止中のため、メール・コピーのボタンはご利用いただけません。' : !anyPriced ? '商品価格は準備中です。メール・コピーのボタンはご利用いただけません。' : '配送のご注文は準備中です。メール・コピーのボタンはご利用いただけません。') + (sale === 'paused' ? '次回は' + config.reopening : '');
 
-  function today() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
-  $('of-date').min = today();
+  // 日本時間の日付（YYYY-MM-DD）。offsetDays日後。日本時間に夏時間はないため24時間単位でずらせる。
+  function jstDate(offsetDays) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + offsetDays * 86400000)); }
+  const earliestDate = () => jstDate(1); // クール便は当日に届かないため、お届け希望日は明日以降
+  $('of-date').min = earliestDate();
   function quantity(entry) {
     const raw = entry.input.value.trim();
-    if (entry.input.validity.badInput || !/^\d+$/.test(raw)) return null;
+    if (entry.input.validity.badInput) return null;
+    if (raw === '') return 0; // 買わない商品の欄を空にしても0パックとして扱う
+    if (!/^\d+$/.test(raw)) return null;
     const q = Number(raw); return Number.isInteger(q) && q >= 0 && q <= 30 ? q : null;
   }
   function totals() {
@@ -128,10 +135,15 @@
   }
   function validate() {
     if (!enabled()) { $('order-errors').textContent = stateText.shipping; return false; }
-    $('of-date').min = today();
+    $('of-date').min = earliestDate();
     form.querySelectorAll('input, select, textarea').forEach(el => el.setCustomValidity(''));
     entries.forEach(e => { if (quantity(e) === null) e.input.setCustomValidity('数量は0〜30の整数で入力してください。'); });
-    if (!totals().invalid && totals().count === 0) entries[0].input.setCustomValidity('商品を1点以上選んでください。');
+    if (!totals().invalid && totals().count === 0) {
+      // 入力できない（準備中の）欄はブラウザの検証対象外になるため、入力できる欄にエラーを付ける
+      const first = entries.find(e => !e.input.disabled);
+      if (!first) { $('order-errors').textContent = '商品を1点以上選んでください。'; return false; }
+      first.input.setCustomValidity('商品を1点以上選んでください。');
+    }
     ['r', ...(same() ? [] : ['s'])].forEach(prefix => {
       ['name', 'addr'].forEach(f => { const el = $('of-' + prefix + f); el.value = el.value.trim(); if (!el.value) el.setCustomValidity('入力してください。'); });
       ['tel', 'zip'].forEach(f => {
@@ -142,7 +154,13 @@
     const addressPref=shipping.regions.flatMap(r=>r[1]).find(pref=>value('of-raddr').startsWith(pref));
     if(addressPref && addressPref!==value('of-prefecture'))$('of-raddr').setCustomValidity('選択した都道府県と住所の都道府県が一致していません。');
     if(!delivery())$('of-prefecture').setCustomValidity('お届け先の都道府県を選択してください。');
-    if (value('of-date') && value('of-date') < today()) $('of-date').setCustomValidity('過去の日付は選べません。');
+    // 郵便番号から引いた都道府県・市区町村と、入力された住所が食い違っていないか
+    const rHit = zipHit('of-rzip');
+    if (rHit && rHit.pref !== value('of-prefecture')) $('of-prefecture').setCustomValidity(zipMessage(rHit));
+    else if (rHit && !addressMatches(rHit, recipientAddress())) $('of-raddr').setCustomValidity(zipMessage(rHit));
+    const sHit = same() ? null : zipHit('of-szip');
+    if (sHit && !addressMatches(sHit, sender('addr'), true)) $('of-saddr').setCustomValidity(zipMessage(sHit));
+    if (value('of-date') && value('of-date') < earliestDate()) $('of-date').setCustomValidity('お届け日は明日以降の日付をお選びください。');
     if (!form.checkValidity()) {
       $('order-errors').textContent = '入力内容を確認してください。数量は0〜30の整数、お届け先とご依頼主の各項目は必須です。';
       form.reportValidity(); return false;
@@ -178,43 +196,86 @@
     if (!zipCache[prefix]) zipCache[prefix] = fetch('zipdata/' + prefix + '.json').then(r => { if (!r.ok) throw new Error('zip'); return r.json(); });
     return zipCache[prefix];
   }
+  // 郵便番号から引いた住所を入力欄ごとに覚えておき、送信前の照合に使う
+  const zipHits = {};
+  function zipHit(zipId) { const hit = zipHits[zipId]; return hit && hit.zip === normalizeContact($(zipId).value) ? hit : null; }
+  const kana = s => s.normalize('NFKC').replace(/ヶ/g, 'ケ').replace(/\s/g, '');
+  // 「下都賀郡壬生町」→「壬生町」、「さいたま市大宮区」→「さいたま市」のように、郡や区を省いた書き方も認める
+  function cityCore(city) { const c = city.replace(/^.+?郡/, ''); return (c.match(/^.+?[市町村]/) || [c])[0]; }
+  const allPrefs = shipping.regions.flatMap(r => r[1]);
+  function addressMatches(hit, address, prefOptional) {
+    const a = kana(address);
+    // 都道府県が書かれていれば必ず照合する。省略を許すのは、都道府県が書かれていない場合だけ（ご依頼主の住所）。
+    const written = allPrefs.find(p => a.startsWith(kana(p)));
+    if (written ? written !== hit.pref : !prefOptional) return false;
+    return a.includes(kana(cityCore(hit.city)));
+  }
+  // 郵便番号の住所検索が終わっていないものを待つ（通信が遅いときに、照合前の注文文を作らないため）
+  const zipPending = {};
+  function zipWait() {
+    const pending = Object.values(zipPending);
+    if (!pending.length) return null;
+    return Promise.race([Promise.allSettled(pending), new Promise(r => setTimeout(r, 8000))]); // 通信が戻らない場合は照合なしで進める
+  }
+  function zipMessage(hit) { return '郵便番号（' + hit.zip.slice(0, 3) + '-' + hit.zip.slice(3) + '）は「' + hit.pref + hit.city + '」の住所です。郵便番号またはご住所をご確認ください。'; }
   function setupZipLookup(zipId, addrId, withPrefecture) {
     const zip = $(zipId), addr = $(addrId);
     const note = document.createElement('small'); note.setAttribute('role', 'status'); note.style.cssText = 'display:block;margin:4px 0 0;font-size:12.5px;color:var(--ink-light)';
     zip.parentElement.append(note);
     let lastAuto = '';
-    zip.addEventListener('input', async () => {
+    zip.addEventListener('input', () => {
+      const job = lookup();
+      zipPending[zipId] = job;
+      job.finally(() => { if (zipPending[zipId] === job) delete zipPending[zipId]; });
+    });
+    async function lookup() {
       const z = normalizeContact(zip.value);
-      note.textContent = '';
+      note.textContent = ''; delete zipHits[zipId];
       if (!/^\d{7}$/.test(z)) return;
       try {
         const hit = (await loadZipShard(z.slice(0, 3)))[z.slice(3)];
         if (normalizeContact(zip.value) !== z) return; // 入力が変わっていたら反映しない
         if (!hit) { note.textContent = '該当する住所が見つかりませんでした。お手数ですが手入力してください。'; return; }
         const [pref, city, town] = hit;
-        if (withPrefecture) {
-          const sel = $('of-prefecture');
-          if ([...sel.options].some(o => o.value === pref) && sel.value !== pref) { sel.value = pref; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-        }
+        zipHits[zipId] = { zip: z, pref, city };
         const auto = (withPrefecture ? '' : pref) + city + town;
-        if (!addr.value.trim() || addr.value === lastAuto) { addr.value = auto; lastAuto = auto; addr.dispatchEvent(new Event('input', { bubbles: true })); }
-        note.textContent = '住所を自動入力しました。番地・建物名を続けて入力してください。';
+        const current = addr.value.trim();
+        // 空欄か、前回の自動入力のままなら入れ替える。自動入力の後ろに番地を足しただけなら、市区町村・町名の部分だけ入れ替える。
+        // お客様が手で書いた住所は書き換えない（都道府県だけ変えて住所と食い違うのを防ぐ）。
+        const replaceAll = !current || current === lastAuto;
+        const replaceHead = !replaceAll && lastAuto && current.startsWith(lastAuto);
+        const sel = withPrefecture ? $('of-prefecture') : null;
+        if (sel && (replaceAll || replaceHead || !sel.value) && [...sel.options].some(o => o.value === pref) && sel.value !== pref) { sel.value = pref; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        if (replaceAll || replaceHead) {
+          addr.value = replaceAll ? auto : auto + current.slice(lastAuto.length);
+          lastAuto = auto; addr.dispatchEvent(new Event('input', { bubbles: true }));
+          note.textContent = replaceHead ? '郵便番号に合わせて市区町村・町名を更新しました。番地・建物名が正しいかご確認ください。' : '住所を自動入力しました。番地・建物名を続けて入力してください。';
+        } else {
+          const full = withPrefecture ? (current.startsWith(sel.value) ? current : sel.value + current) : current;
+          const ok = (!sel || sel.value === pref) && addressMatches(zipHits[zipId], full, !withPrefecture);
+          note.textContent = ok ? '' : zipMessage(zipHits[zipId]);
+          if (!ok) clearPreview(); // 食い違いが分かったら、作成済みの注文文も取り消す
+        }
       } catch (e) {
         note.textContent = '住所の自動入力をご利用いただけませんでした。お手数ですが手入力してください。';
       }
-    });
+    }
   }
   setupZipLookup('of-rzip', 'of-raddr', true);
   setupZipLookup('of-szip', 'of-saddr', false);
   $('of-same').addEventListener('change', syncSender);
-  $('of-mail').addEventListener('click', () => {
-    clearPreview(); if (!validate()) return;
+  $('of-mail').addEventListener('click', async () => {
+    clearPreview();
+    const wait = zipWait(); if (wait) await wait; // 検索中でなければ待たずに進む（メールアプリの起動はクリック直後のほうが確実なため）
+    if (!validate()) return;
     const msg = build(); preview(msg);
     $('copy-status').textContent = 'メールアプリが開かない場合は、下の文章を手動でコピーしてメールに貼り付けてください。';
     window.location.href = 'mailto:ichigo.brothers@gmail.com?subject=' + encodeURIComponent('いちごの' + (sale === 'preorder' ? 'ご予約' : 'ご注文') + '（' + (same() ? value('of-rname') : sender('name')) + '）') + '&body=' + encodeURIComponent(msg);
   });
   $('of-copy').addEventListener('click', async () => {
-    clearPreview(); if (!validate()) return;
+    clearPreview();
+    const wait = zipWait(); if (wait) await wait;
+    if (!validate()) return;
     const msg = build(); preview(msg);
     try {
       if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('clipboard unavailable');

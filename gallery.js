@@ -29,7 +29,7 @@
       });
       return { title, description, figure: clone };
     });
-    let current = 0, trigger = null, priorOverflow = '';
+    let current = 0, trigger = null, priorOverflow = '', fromDeepLink = false;
     const picker = dialog.querySelector('.gallery-picker');
     const buttons = items.map((item, index) => {
       const button = document.createElement('button');
@@ -49,9 +49,10 @@
       const selected = buttons[current];
       picker.scrollLeft += selected.getBoundingClientRect().left - picker.getBoundingClientRect().left - (picker.clientWidth - selected.clientWidth) / 2;
     }
-    function open(link) {
+    function open(link, deep) {
       if (dialog.open) return;
       trigger = link || document.activeElement;
+      fromDeepLink = !!deep;
       priorOverflow = document.body.style.overflow;
       dialog.showModal(); document.body.style.overflow = 'hidden'; show(0);
     }
@@ -67,7 +68,11 @@
     dialog.addEventListener('close', () => {
       document.body.style.overflow = priorOverflow;
       if (location.hash === '#' + source.id) history.replaceState(null, '', location.pathname + location.search + '#price');
-      if (trigger instanceof HTMLElement && trigger !== document.body) trigger.focus({ preventScroll: true });
+      if (trigger instanceof HTMLElement && trigger !== document.body) {
+        trigger.focus({ preventScroll: true });
+        // URLの直リンク（#〇〇-photos）で開いた場合は、閉じたあと該当の商品カードが見える位置へ移動する
+        if (fromDeepLink) trigger.scrollIntoView({ block: 'center' });
+      }
     });
     document.body.append(dialog);
     document.querySelectorAll(`a[href="#${source.id}"]`).forEach(link => {
@@ -75,7 +80,7 @@
       link.addEventListener('click', event => { event.preventDefault(); open(link); });
     });
     source.hidden = true;
-    const deepLink = () => { if (location.hash === '#' + source.id) open(document.querySelector(`a[href="#${source.id}"]`)); };
+    const deepLink = () => { if (location.hash === '#' + source.id) open(document.querySelector(`a[href="#${source.id}"]`), true); };
     window.addEventListener('hashchange', deepLink);
     deepLink();
   });
