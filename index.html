@@ -281,6 +281,11 @@
   .of-row input[type="number"] { width: 60px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; text-align: center; font-family: inherit; }
   .of-fields label { display: block; font-size: 13.5px; font-weight: 700; color: var(--red-dark); margin: 13px 0 4px; }
   .of-fields label:first-child { margin-top: 0; }
+  .of-hint { font-size: 12.5px; color: var(--ink-light); margin: -4px 0 10px; line-height: 1.6; }
+  .zip-reverse { font-size: 12.5px; color: var(--ink-light); margin: 4px 0 0; line-height: 1.6; }
+  .zip-reverse:empty { display: none; }
+  .zip-choice { display: block; width: 100%; text-align: left; margin: 6px 0 0; padding: 10px 12px; min-height: 44px; font: inherit; font-size: 13.5px; color: var(--ink); background: #fff; border: 1px solid var(--red); border-radius: 8px; cursor: pointer; }
+  .zip-choice:hover, .zip-choice:focus-visible { background: var(--pink); }
   .of-fields input, .of-fields select, .of-fields textarea {
     width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
     font-size: 14.5px; font-family: inherit; background: var(--cream); box-sizing: border-box;
@@ -623,6 +628,7 @@
         <div><p class="of-note">ご希望の商品のパック数を以下に入力してください。DXパック・ミックス＋ミルキーは数量欄の下で組み合わせを選択してください。</p><div class="of-products" id="of-products"></div></div>
         <div class="of-fields">
           <h5 class="of-sub">📦 お届け先</h5>
+          <p class="of-hint">郵便番号が分からない場合は空欄のまま、都道府県とご住所を入力してください。郵便番号を自動で入力します。</p>
           <label for="of-rname">お名前</label>
           <input id="of-rname" type="text" placeholder="例：いちご花子" autocomplete="section-recipient shipping name" required>
           <div class="of-pair">
@@ -637,8 +643,10 @@
           </div>
           <label for="of-prefecture">お届け先の都道府県（送料計算）</label>
           <select id="of-prefecture" required autocomplete="section-recipient shipping address-level1"><option value="">都道府県を選択してください</option></select>
-          <label for="of-raddr">市区町村・番地・建物名</label>
+          <label for="of-raddr">市区町村・番地</label>
           <input id="of-raddr" type="text" placeholder="例：小山市○○ 1-2-3" autocomplete="section-recipient shipping street-address" required>
+          <label for="of-rbldg">建物名・部屋番号（任意）</label>
+          <input id="of-rbldg" type="text" placeholder="例：○○マンション 101号室">
 
           <h5 class="of-sub">🏠 ご依頼主（送り主）</h5>
           <label class="of-same"><input type="checkbox" id="of-same" checked> ご自宅用（送り主は、いちご兄弟農園になります）</label>
@@ -655,8 +663,10 @@
                 <input id="of-szip" type="text" placeholder="例：320-0000" autocomplete="section-sender shipping postal-code" required disabled inputmode="numeric">
               </div>
             </div>
-            <label for="of-saddr">ご住所</label>
+            <label for="of-saddr">ご住所（都道府県から番地まで）</label>
             <input id="of-saddr" type="text" placeholder="例：栃木県宇都宮市○○ 4-5-6" autocomplete="section-sender shipping street-address" required disabled>
+            <label for="of-sbldg">建物名・部屋番号（任意）</label>
+            <input id="of-sbldg" type="text" placeholder="例：○○ハイツ 202号室" data-optional disabled>
           </div>
 
           <h5 class="of-sub">🚚 配送のご希望</h5>
@@ -682,6 +692,7 @@
             <option value="bank">銀行振込（楽天銀行）</option>
             <option value="cod">代金引換（現金・クレジットカード・電子マネー）</option>
           </select>
+          <p class="gift-note" id="bank-note"></p>
           <p class="gift-note" id="gift-cod-note" hidden>代金引換では、お届け先の受取人がお支払いします。別住所へのギフトの場合も、受取人に請求されます。</p>
           <label for="of-memo">備考</label>
           <textarea id="of-memo" rows="3" placeholder="ご要望などがあればご記入ください"></textarea>
@@ -823,10 +834,10 @@
   <p style="margin-top:24px; font-size:11.5px;">© いちご兄弟農園</p>
 </footer>
 
-<script src="site-config.js?v=20261202b" defer></script>
-<script src="shipping.js?v=20261202b" defer></script>
-<script src="site.js?v=20261202b" defer></script>
-<script src="gallery.js?v=20261202b" defer></script>
+<script src="site-config.js?v=20261202c" defer></script>
+<script src="shipping.js?v=20261202c" defer></script>
+<script src="site.js?v=20261202c" defer></script>
+<script src="gallery.js?v=20261202c" defer></script>
 
 </body>
 </html>
