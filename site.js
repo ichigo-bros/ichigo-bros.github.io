@@ -219,10 +219,16 @@
   }
   // 郵便番号の住所検索が終わっていないものを待つ（通信が遅いときに、照合前の注文文を作らないため）
   const zipPending = {};
-  function zipWait() {
+  async function zipWait(timeoutMs) {
     const pending = Object.values(zipPending);
-    if (!pending.length) return null;
-    return Promise.race([Promise.allSettled(pending), new Promise(r => setTimeout(r, 8000))]); // 通信が戻らない場合は照合なしで進める
+    if (!pending.length) return true;
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.allSettled(pending).then(() => true),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), timeoutMs); })
+      ]);
+    } finally { clearTimeout(timer); }
   }
   function zipMessage(hit) { return '郵便番号（' + hit.zip.slice(0, 3) + '-' + hit.zip.slice(3) + '）は「' + hit.pref + hit.city + '」の住所です。郵便番号またはご住所をご確認ください。'; }
   function setupZipLookup(zipId, addrId, withPrefecture) {
@@ -378,13 +384,23 @@
   // 注文ボタンを押したときは、待ち時間中の逆引きもすぐ行い、続く郵便番号→住所の照合まで待つ
   const zipBusy = () => Object.keys(reverseRuns).length > 0 || Object.keys(zipPending).length > 0;
   async function settleZip() {
-    Object.values(reverseRuns).forEach(fn => fn());
-    for (let i = 0; i < 3; i++) { const wait = zipWait(); if (!wait) return; await wait; }
+    // 逆引きから住所照合まで、まとめて最大8秒待つ。未完了なら注文処理を中止する。
+    const deadline = performance.now() + 8000;
+    while (zipBusy()) {
+      Object.values(reverseRuns).forEach(fn => fn());
+      const remaining = deadline - performance.now();
+      if (remaining <= 0 || !(await zipWait(remaining))) {
+        clearPreview();
+        $('order-errors').textContent = '住所確認が完了しませんでした。通信状況をご確認のうえ、もう一度注文ボタンを押してください。';
+        return false;
+      }
+    }
+    return true;
   }
   $('of-same').addEventListener('change', syncSender);
   $('of-mail').addEventListener('click', async () => {
     clearPreview();
-    if (zipBusy()) await settleZip(); // 検索中でなければ待たずに進む（メールアプリの起動はクリック直後のほうが確実なため）
+    if (zipBusy() && !(await settleZip())) return; // 検索中でなければ待たずに進む
     if (!validate()) return;
     const msg = build(); preview(msg);
     $('copy-status').textContent = 'メールアプリが開かない場合は、下の文章を手動でコピーしてメールに貼り付けてください。';
@@ -392,7 +408,7 @@
   });
   $('of-copy').addEventListener('click', async () => {
     clearPreview();
-    if (zipBusy()) await settleZip();
+    if (zipBusy() && !(await settleZip())) return;
     if (!validate()) return;
     const msg = build(); preview(msg);
     try {
