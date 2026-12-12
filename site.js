@@ -10,6 +10,10 @@
     region[1].forEach(pref=>group.append(new Option(pref,pref)));$('of-prefecture').append(group);
   });
   function recipientAddress(){const address=value('of-raddr'),pref=value('of-prefecture');return address.startsWith(pref)?address:pref+address;}
+  // フォーム・注文文では町名と番地を分け、B2用の住所列では両方を保持する。
+  const joinAddress = (town, block) => [town, block].filter(Boolean).join(' ');
+  const recipientFullAddress = () => joinAddress(recipientAddress(), value('of-rblock'));
+  const senderFullAddress = () => same() ? sender('addr') : joinAddress(sender('addr'), sender('block'));
   function delivery(){const counts={regular:0,dx:0,sp:0};for(const e of entries){const q=quantity(e);if(q===null)return null;counts[e.product.group]+=q;}return shipping.calculate(counts,value('of-prefecture'));}
   function parcelText(parcel,index){return (index+1)+'個口目：'+parcel.contents.map(x=>shipping.labels[x.type]+'×'+x.count).join('＋')+'／'+parcel.size+'サイズ／'+yen(parcel.fee);}
   const names = { regular: 'レギュラーパック', sp: 'SPパック', dx: 'DXパック' };
@@ -150,7 +154,7 @@
       first.input.setCustomValidity('商品を1点以上選んでください。');
     }
     ['r', ...(same() ? [] : ['s'])].forEach(prefix => {
-      ['name', 'addr'].forEach(f => { const el = $('of-' + prefix + f); el.value = el.value.trim(); if (!el.value) el.setCustomValidity('入力してください。'); });
+      ['name', 'addr', 'block'].forEach(f => { const el = $('of-' + prefix + f); el.value = el.value.trim(); if (!el.value) el.setCustomValidity(f === 'block' ? '丁目・番地・号を入力してください。番地のない住所は「無番地」と入力してください。' : '入力してください。'); });
       $('of-' + prefix + 'bldg').value = $('of-' + prefix + 'bldg').value.trim();
       ['tel', 'zip'].forEach(f => {
         const el = $('of-' + prefix + f); el.value = normalizeContact(el.value);
@@ -179,9 +183,9 @@
     const dateLabel = date ? date.split('-').map((s, i) => i ? Number(s) : s).join('/') : '指定なし';
     const lines = ['いちご兄弟農園 ' + (sale === 'preorder' ? 'ご予約希望' : 'ご注文希望'), '', '【ご注文内容】'];
     entries.forEach(e => { const q = quantity(e); if (q > 0) lines.push('・' + e.name + ' × ' + q + 'パック'); });
-    lines.push('商品合計：' + yen(result.total) + '（税込・送料別）', '', '【お届け先】', 'お名前：' + value('of-rname'), 'お電話番号：' + value('of-rtel'), '郵便番号：' + value('of-rzip'), 'ご住所：' + recipientAddress(), ...(value('of-rbldg') ? ['建物名：' + value('of-rbldg')] : []), '', '【ご依頼主（送り主）】');
+    lines.push('商品合計：' + yen(result.total) + '（税込・送料別）', '', '【お届け先】', 'お名前：' + value('of-rname'), 'お電話番号：' + value('of-rtel'), '郵便番号：' + value('of-rzip'), '住所（町名まで）：' + recipientAddress(), '番地：' + value('of-rblock'), '建物名：' + (value('of-rbldg') || 'なし'), '', '【ご依頼主（送り主）】');
     if (same()) lines.push('ご自宅用のため、農園（' + config.farmSender.name + '）から発送します');
-    else lines.push('お名前：' + sender('name'), 'お電話番号：' + sender('tel'), '郵便番号：' + sender('zip'), 'ご住所：' + sender('addr'), ...(sender('bldg') ? ['建物名：' + sender('bldg')] : []));
+    else lines.push('お名前：' + sender('name'), 'お電話番号：' + sender('tel'), '郵便番号：' + sender('zip'), '住所（町名まで）：' + sender('addr'), '番地：' + sender('block'), '建物名：' + (sender('bldg') || 'なし'));
     lines.push('', '【配送のご希望】', 'お届け日：' + dateLabel, '時間帯：' + timeLabels[value('of-time')], 'お支払い方法：' + payLabels[value('of-pay')]);
     if (value('of-pay') === 'bank') lines.push(bankInfo ? bankText : '※お振込先（楽天銀行）は、農園からのご注文確認のご連絡でお知らせします。');
     if (!same() && value('of-pay') === 'cod') lines.push('※代金引換のため、お届け先の受取人がお支払いします。');
@@ -189,7 +193,7 @@
     if (value('of-memo')) lines.push('備考：' + value('of-memo'));
     const shipment=delivery();
     lines.push('', '【送料・合計】','送料：'+yen(shipment.total)+'（クール便・箱代・税込）',...shipment.parcels.map(parcelText),'商品代金＋送料：'+yen(result.total+shipment.total),'※代引き手数料・振込手数料は別途。');
-    const csv = [date.replace(/-/g, '/'), value('of-time'), value('of-rtel'), value('of-rzip'), recipientAddress(), value('of-rbldg'), value('of-rname'), sender('tel'), sender('zip'), sender('addr'), sender('bldg'), sender('name'), 'いちご ' + result.packs + 'パック'].map(s => '"' + s.replace(/"/g, '""') + '"').join(',');
+    const csv = [date.replace(/-/g, '/'), value('of-time'), value('of-rtel'), value('of-rzip'), recipientFullAddress(), value('of-rbldg'), value('of-rname'), sender('tel'), sender('zip'), senderFullAddress(), sender('bldg'), sender('name'), 'いちご ' + result.packs + 'パック'].map(s => '"' + s.replace(/"/g, '""') + '"').join(',');
     lines.push('', '▼店舗用・ヤマトB2取込データ（お届け日,時間帯ｺｰﾄﾞ,届け先TEL,〒,住所,建物名,氏名,依頼主TEL,〒,住所,建物名,氏名,品名）', csv);
     return lines.join('\n');
   }
@@ -232,7 +236,7 @@
   }
   function zipMessage(hit) { return '郵便番号（' + hit.zip.slice(0, 3) + '-' + hit.zip.slice(3) + '）は「' + hit.pref + hit.city + '」の住所です。郵便番号またはご住所をご確認ください。'; }
   function setupZipLookup(zipId, addrId, withPrefecture) {
-    const zip = $(zipId), addr = $(addrId);
+    const zip = $(zipId), addr = $(addrId), block = $(addrId.replace('addr', 'block'));
     const note = document.createElement('small'); note.setAttribute('role', 'status'); note.style.cssText = 'display:block;margin:4px 0 0;font-size:12.5px;color:var(--ink-light)';
     zip.parentElement.append(note);
     let lastAuto = '';
@@ -253,18 +257,16 @@
         zipHits[zipId] = { zip: z, pref, city };
         const auto = (withPrefecture ? '' : pref) + city + town;
         const current = addr.value.trim();
-        // 空欄か、前回の自動入力のままなら入れ替える。自動入力の後ろに番地を足しただけなら、市区町村・町名の部分だけ入れ替える。
-        // お客様が手で書いた住所は書き換えない（都道府県だけ変えて住所と食い違うのを防ぐ）。
+        // 自動入力は町名の欄だけ。手入力の町名や、別欄の番地・建物名は書き換えない。
         const replaceAll = !current || current === lastAuto;
-        const replaceHead = !replaceAll && lastAuto && current.startsWith(lastAuto);
         const sel = withPrefecture ? $('of-prefecture') : null;
-        if (sel && (replaceAll || replaceHead || !sel.value) && [...sel.options].some(o => o.value === pref) && sel.value !== pref) { sel.value = pref; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-        if (replaceAll || replaceHead) {
-          const next = replaceAll ? auto : auto + current.slice(lastAuto.length);
+        if (sel && (replaceAll || !sel.value) && [...sel.options].some(o => o.value === pref) && sel.value !== pref) { sel.value = pref; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        if (replaceAll) {
+          const next = auto;
           lastAuto = auto;
           if (next === current) return; // 住所から郵便番号を入れた場合など、変わらないときは何もしない
           addr.value = next; addr.dispatchEvent(new Event('input', { bubbles: true }));
-          note.textContent = replaceHead ? '郵便番号に合わせて市区町村・町名を更新しました。番地・建物名が正しいかご確認ください。' : '住所を自動入力しました。番地・建物名を続けて入力してください。';
+          note.textContent = block.value.trim() ? '郵便番号に合わせて町名までを入力しました。別欄の丁目・番地・号と建物名が正しいかご確認ください。' : '町名までを自動入力しました。続きは「丁目・番地・号」欄に入力してください。';
         } else {
           const full = withPrefecture ? (current.startsWith(sel.value) ? current : sel.value + current) : current;
           const ok = (!sel || sel.value === pref) && addressMatches(zipHits[zipId], full, !withPrefecture);
@@ -322,7 +324,7 @@
   }
   const reverseRuns = {};
   function setupReverseLookup(zipId, addrId, withPrefecture) {
-    const zip = $(zipId), addr = $(addrId);
+    const zip = $(zipId), addr = $(addrId), block = $(addrId.replace('addr', 'block'));
     const note = document.createElement('div'); note.className = 'zip-reverse'; note.setAttribute('role', 'status');
     addr.insertAdjacentElement('afterend', note);
     let revAuto = '', timer = null;
@@ -347,16 +349,17 @@
     }
     async function reverse(loud) {
       if (!eligible()) return;
-      const address = addr.value.trim();
+      const town = addr.value.trim(), number = block.value.trim();
+      const address = town + number;
       const a = kana(address);
       const written = allPrefs.find(p => a.startsWith(kana(p)));
       const pref = written || (withPrefecture ? value('of-prefecture') : '');
-      if (!address) { note.replaceChildren(); if (revAuto) setZip(''); return; }
+      if (!town) { note.replaceChildren(); if (revAuto) setZip(''); return; }
       if (!pref) { note.textContent = withPrefecture ? '都道府県を選ぶと、郵便番号を自動で入力できます。' : '都道府県から入力すると、郵便番号を自動で入力できます。'; return; }
       let hits;
       try { hits = findZips(await loadAddrIndex(pref) || {}, written ? a.slice(kana(written).length) : a); }
       catch (e) { if (loud) note.textContent = '郵便番号の自動入力をご利用いただけませんでした。お手数ですが郵便番号を入力してください。'; return; }
-      if (addr.value.trim() !== address || !eligible()) return; // 読み込み中に入力が変わった
+      if (addr.value.trim() !== town || block.value.trim() !== number || !eligible()) return; // 読み込み中に町名・番地が変わった
       note.replaceChildren();
       if (hits.length === 1) { setZip(hits[0].zip); note.textContent = 'ご住所から郵便番号（' + fmtZip(hits[0].zip) + '）を入力しました。'; return; }
       if (revAuto) setZip(''); // 住所が変わって決められなくなったら、前に自動で入れた郵便番号は消す
@@ -376,6 +379,8 @@
     }
     addr.addEventListener('input', () => schedule(false));
     addr.addEventListener('change', () => schedule(true));
+    block.addEventListener('input', () => schedule(false));
+    block.addEventListener('change', () => schedule(true));
     zip.addEventListener('input', () => { if (!eligible()) { clearTimeout(timer); delete reverseRuns[zipId]; note.replaceChildren(); } });
     if (withPrefecture) $('of-prefecture').addEventListener('change', () => { if (addr.value.trim()) schedule(true); });
   }

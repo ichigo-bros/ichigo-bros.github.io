@@ -643,10 +643,14 @@
           </div>
           <label for="of-prefecture">お届け先の都道府県（送料計算）</label>
           <select id="of-prefecture" required autocomplete="section-recipient shipping address-level1"><option value="">都道府県を選択してください</option></select>
-          <label for="of-raddr">市区町村・番地</label>
-          <input id="of-raddr" type="text" placeholder="例：小山市○○ 1-2-3" autocomplete="section-recipient shipping street-address" required>
-          <label for="of-rbldg">建物名・部屋番号（任意）</label>
-          <input id="of-rbldg" type="text" placeholder="例：○○マンション 101号室">
+          <label for="of-raddr">市区町村・町名まで</label>
+          <input id="of-raddr" type="text" placeholder="例：小山市上泉" autocomplete="off" required>
+          <label for="of-rblock">丁目・番地・号（必須）</label>
+          <input id="of-rblock" type="text" placeholder="例：1-31" autocomplete="off" aria-describedby="of-rblock-help" required>
+          <p class="of-note" id="of-rblock-help">町名までの欄に「1丁目」が入っている場合は、続きの「1-31」だけを入力してください。丁目が入っていない場合は「1-1-31」のように丁目から入力してください。番地のない住所は「無番地」と入力してください。</p>
+          <label for="of-rbldg">建物名・部屋番号（なければ空欄）</label>
+          <input id="of-rbldg" type="text" placeholder="例：○○マンション 101号室" aria-describedby="of-rbldg-help">
+          <p class="of-note" id="of-rbldg-help">番地は上の「丁目・番地・号」欄に入力してください。ここには建物名・部屋番号だけを入力します。</p>
 
           <h5 class="of-sub">🏠 ご依頼主（送り主）</h5>
           <label class="of-same"><input type="checkbox" id="of-same" checked> ご自宅用（送り主は、いちご兄弟農園になります）</label>
@@ -663,10 +667,14 @@
                 <input id="of-szip" type="text" placeholder="例：320-0000" autocomplete="section-sender shipping postal-code" required disabled inputmode="numeric">
               </div>
             </div>
-            <label for="of-saddr">ご住所（都道府県から番地まで）</label>
-            <input id="of-saddr" type="text" placeholder="例：栃木県宇都宮市○○ 4-5-6" autocomplete="section-sender shipping street-address" required disabled>
-            <label for="of-sbldg">建物名・部屋番号（任意）</label>
-            <input id="of-sbldg" type="text" placeholder="例：○○ハイツ 202号室" data-optional disabled>
+            <label for="of-saddr">ご住所（都道府県から町名まで）</label>
+            <input id="of-saddr" type="text" placeholder="例：栃木県小山市上泉" autocomplete="off" required disabled>
+            <label for="of-sblock">丁目・番地・号（必須）</label>
+            <input id="of-sblock" type="text" placeholder="例：1-31" autocomplete="off" aria-describedby="of-sblock-help" required disabled>
+            <p class="of-note" id="of-sblock-help">町名までの欄に「1丁目」が入っている場合は、続きの「1-31」だけを入力してください。丁目が入っていない場合は「1-1-31」のように丁目から入力してください。番地のない住所は「無番地」と入力してください。</p>
+            <label for="of-sbldg">建物名・部屋番号（なければ空欄）</label>
+            <input id="of-sbldg" type="text" placeholder="例：○○マンション 101号室" aria-describedby="of-sbldg-help" data-optional disabled>
+            <p class="of-note" id="of-sbldg-help">番地は上の「丁目・番地・号」欄に入力してください。ここには建物名・部屋番号だけを入力します。</p>
           </div>
 
           <h5 class="of-sub">🚚 配送のご希望</h5>
@@ -836,7 +844,7 @@
 
 <script src="site-config.js?v=20261202d" defer></script>
 <script src="shipping.js?v=20261202d" defer></script>
-<script src="site.js?v=20261202e" defer></script>
+<script src="site.js?v=20261212a" defer></script>
 <script src="gallery.js?v=20261202d" defer></script>
 
 </body>
