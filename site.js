@@ -93,11 +93,11 @@
   $('flow-title').textContent = sale === 'preorder' ? 'ご予約からお届けまで（配送）' : sale === 'paused' ? '販売再開・ご注文のご案内' : 'ご購入までの流れ（配送）';
   $('order-title').textContent = sale === 'preorder' ? '📝 かんたん予約フォーム' : '📝 かんたん注文フォーム';
   $('order-lead').textContent = enabled() ? '品種ごとに数量とお届け先を入力してください。メールまたはInstagram DMを送信した時点で、農園に内容が届きます。' : stateText.shipping + ' 現在はメール用の注文文作成・DM用コピーをご利用いただけません。';
-  $('of-mail').textContent = '✉️ ' + stateText.mail;
+  $('of-mail').textContent = '✉️ ' + (enabled() ? (sale === 'preorder' ? 'メール用の予約文を作成' : 'メール用の注文文を作成') : stateText.mail);
   $('of-copy').textContent = '📋 ' + stateText.copy;
   $('of-mail').disabled = $('of-copy').disabled = !enabled();
   $('send-help').textContent = enabled()
-    ? '入力だけでは注文は送信されません。作成した内容を確認して、メールまたはInstagram DMで送信してください。'
+    ? 'メールの場合は、文面を作成してから「メールアプリを開く」を押してください。メールまたはInstagram DMで送信するまで、農園には届きません。'
     : (sale === 'paused' ? '現在は受付休止中のため、メール・コピーのボタンはご利用いただけません。' : !anyPriced ? '商品価格は準備中です。メール・コピーのボタンはご利用いただけません。' : '配送のご注文は準備中です。メール・コピーのボタンはご利用いただけません。') + (sale === 'paused' ? '次回は' + config.reopening : '');
 
   // 日本時間の日付（YYYY-MM-DD）。offsetDays日後。日本時間に夏時間はないため24時間単位でずらせる。
@@ -120,7 +120,13 @@
   const bankInfo = typeof config.bankInfo === 'string' ? config.bankInfo.trim() : '';
   const bankText = bankInfo ? 'お振込先：' + bankInfo : 'お振込先（楽天銀行）は、農園からのご注文確認のご連絡でお知らせします。';
   $('bank-note').textContent = bankText + '（お振込みは、ご連絡日から7日以内にお願いいたします。振込手数料はご負担ください。）';
-  function clearPreview() { $('message-preview').hidden = true; $('order-message').value = ''; $('copy-status').textContent = ''; }
+  function clearPreview() {
+    $('message-preview').hidden = true;
+    $('mail-actions').hidden = true;
+    $('open-mail').removeAttribute('href');
+    $('order-message').value = '';
+    $('copy-status').textContent = '';
+  }
   function refresh() {
     const result = totals(); $('of-total').textContent = result.invalid ? '数量を確認してください' : anyPriced ? yen(result.total) : '準備中';
     const shipment=delivery();$('shipping-details').replaceChildren();
@@ -172,8 +178,13 @@
     if (sHit && !addressMatches(sHit, sender('addr'), true)) $('of-saddr').setCustomValidity(zipMessage(sHit));
     if (value('of-date') && value('of-date') < earliestDate()) $('of-date').setCustomValidity('お届け日は明日以降の日付をお選びください。');
     if (!form.checkValidity()) {
-      $('order-errors').textContent = '入力内容を確認してください。数量は0〜30の整数、お届け先とご依頼主の各項目は必須です。';
-      form.reportValidity(); return false;
+      const field = form.querySelector('input:invalid, select:invalid, textarea:invalid');
+      const label = field.getAttribute('aria-label') || field.labels?.[0]?.textContent || '入力内容';
+      const section = field.closest('#of-sender') ? 'ご依頼主の' : '';
+      $('order-errors').textContent = section + label + 'をご確認ください。' + field.validationMessage;
+      form.reportValidity();
+      field.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return false;
     }
     $('order-errors').textContent = ''; return true;
   }
@@ -403,30 +414,45 @@
     return true;
   }
   $('of-same').addEventListener('change', syncSender);
-  $('of-mail').addEventListener('click', async () => {
+  // 住所検索の完了後に、利用者自身のタップでメールアプリを起動する。
+  async function prepareOrder(mail) {
     clearPreview();
-    if (zipBusy() && !(await settleZip())) return; // 検索中でなければ待たずに進む
-    if (!validate()) return;
-    const msg = build(); preview(msg);
-    $('copy-status').textContent = 'メールアプリが開かない場合は、下の文章を手動でコピーしてメールに貼り付けてください。';
-    window.location.href = 'mailto:ichigo.brothers@gmail.com?subject=' + encodeURIComponent('いちごの' + (sale === 'preorder' ? 'ご予約' : 'ご注文') + '（' + (same() ? value('of-rname') : sender('name')) + '）') + '&body=' + encodeURIComponent(msg);
-  });
-  $('of-copy').addEventListener('click', async () => {
-    clearPreview();
-    if (zipBusy() && !(await settleZip())) return;
-    if (!validate()) return;
-    const msg = build(); preview(msg);
+    try {
+      if (zipBusy()) {
+        $('order-errors').textContent = '住所を確認しています。少々お待ちください。';
+        if (!(await settleZip())) return;
+      }
+      if (!validate()) return;
+      const msg = build();
+      preview(msg);
+      if (!mail) return copyMessage(msg, false);
+      const subject = 'いちごの' + (sale === 'preorder' ? 'ご予約' : 'ご注文') + '（' + (same() ? value('of-rname') : sender('name')) + '）';
+      $('open-mail').href = 'mailto:ichigo.brothers@gmail.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(msg);
+      $('mail-actions').hidden = false;
+      $('copy-status').textContent = '文面ができました。メールアプリで内容を確認し、送信してください。';
+      $('open-mail').focus({ preventScroll: true });
+      $('message-preview').scrollIntoView({ block: 'start', behavior: 'instant' });
+    } catch (error) {
+      $('order-errors').textContent = '注文の準備ができませんでした。入力内容を控え、ページを再読み込みするか、下のお問い合わせ先からご連絡ください。';
+      $('order-errors').scrollIntoView({ block: 'center' });
+    }
+  }
+  $('of-mail').addEventListener('click', () => prepareOrder(true));
+  $('of-copy').addEventListener('click', () => prepareOrder(false));
+  $('copy-mail').addEventListener('click', () => copyMessage($('order-message').value, true));
+  async function copyMessage(msg, mail) {
+    if (!msg) return;
     try {
       if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('clipboard unavailable');
       await navigator.clipboard.writeText(msg);
       if ($('order-message').value !== msg) return;
-      $('copy-status').textContent = 'コピーしました。「Instagramを開く」からDMに貼り付けて送信してください。';
+      $('copy-status').textContent = mail ? 'コピーしました。メールの本文に貼り付けて送信してください。' : 'コピーしました。「Instagramを開く」からDMに貼り付けて送信してください。';
     } catch (_) {
       if ($('order-message').value !== msg) return;
       $('copy-status').textContent = '自動コピーできませんでした。下の文章を選択し、手動でコピーしてください。';
       $('order-message').focus(); $('order-message').select();
     }
-  });
+  }
   $('select-message').addEventListener('click', () => { $('order-message').focus(); $('order-message').select(); });
   syncSender();
 })();

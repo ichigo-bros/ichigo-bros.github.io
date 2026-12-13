@@ -403,7 +403,10 @@
   .of-grid > *, .info-grid > * { min-width: 0; }
   .sales-notice, .gift-note { background: var(--pink); padding: 14px 16px; border-radius: 10px; margin: 16px 0; font-size: 14px; }
   .form-errors { color: var(--red-dark); font-weight: 700; margin: 16px 0; }
-  .message-preview { margin-top: 24px; }
+  .message-preview { margin-top: 24px; scroll-margin-top: 92px; }
+  #mail-actions { margin: 12px 0; overflow-wrap: anywhere; }
+  #mail-actions p { font-size: 14px; margin-top: 10px; }
+  #order-form input, #order-form select { scroll-margin-top: 96px; }
   .message-preview textarea { width: 100%; min-height: 260px; font: 16px/1.7 'Noto Sans JP',sans-serif; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
   .message-preview label { display: block; font-weight: 700; }
   .message-preview .btn { margin: 8px 4px 0 0; }
@@ -719,6 +722,11 @@
       <p class="form-errors" id="order-errors" role="alert"></p>
       <div class="message-preview" id="message-preview" hidden>
         <p id="copy-status" role="status"></p>
+        <div id="mail-actions" hidden>
+          <a class="btn btn-red" id="open-mail">メールアプリを開く</a>
+          <p>メールが開かない場合や本文が途中で切れる場合は、下の注文文をコピーし、普段のメールアプリで <strong>ichigo.brothers@gmail.com</strong> 宛てに貼り付けて送信してください。</p>
+          <button class="btn btn-line" type="button" id="copy-mail">メール用の注文文をコピー</button>
+        </div>
         <label for="order-message">送信するメッセージ（確認・手動コピー用）</label>
         <textarea id="order-message" readonly rows="12"></textarea>
         <button class="btn btn-line" type="button" id="select-message">文章を選択する</button>
@@ -844,7 +852,7 @@
 
 <script src="site-config.js?v=20261202d" defer></script>
 <script src="shipping.js?v=20261202d" defer></script>
-<script src="site.js?v=20261212a" defer></script>
+<script src="site.js?v=20261213a" defer></script>
 <script src="gallery.js?v=20261202d" defer></script>
 
 </body>
