@@ -31,11 +31,15 @@
   const anyShippable = config.products.some(p => names[p.group] && isPriced(p)); // 配送フォームに出る商品の価格があるか（お徳用は直売限定のため数えない）
   const priceText = p => isPriced(p) ? yen(p.price) : '準備中';
   const enabled = () => sale !== 'paused' && anyShippable;
-  const shippingGuide = '日時指定も承ります（ご希望に添えない場合もあります）。ご指定がない場合は、準備ができ次第、最短で発送いたします。';
+  const allowDate = config.allowDeliveryDate === true;
+  const weatherNotice = document.querySelector('.notice').textContent.trim();
+  const shippingGuide = allowDate
+    ? '日時指定も承ります（ご希望に添えない場合もあります）。ご指定がない場合は、準備ができ次第、最短で発送いたします。'
+    : weatherNotice.replace('🍓 ', '');
   const comingSoon = allPriced ? '' : (config.comingSoon || '');
   const stateText = {
     paused: { notice: '🍓 現在、いちごの販売・ご注文受付は休止中です。次回は' + config.reopening, cta: '販売再開のご案内', mail: 'メール注文は休止中', copy: 'DM用コピーは休止中', shipping: '現在は販売・ご注文受付を休止しています。次回は' + config.reopening },
-    selling: { notice: '🍓 いちごの販売を開始しました。直売・配送を承ります。' + comingSoon, cta: 'ご注文はこちら', mail: 'メールで注文する', copy: '注文文をコピーする', shipping: shippingGuide },
+    selling: { notice: (allowDate ? '🍓 いちごの販売を開始しました。直売・配送を承ります。' : weatherNotice) + comingSoon, cta: 'ご注文はこちら', mail: 'メールで注文する', copy: '注文文をコピーする', shipping: shippingGuide },
     preorder: { notice: '🍓 いちごのご予約を受け付けています。' + config.reservationShipping, cta: 'ご予約はこちら', mail: 'メールで予約する', copy: '予約文をコピーする', shipping: config.reservationShipping }
   }[sale];
 
@@ -103,7 +107,13 @@
   // 日本時間の日付（YYYY-MM-DD）。offsetDays日後。日本時間に夏時間はないため24時間単位でずらせる。
   function jstDate(offsetDays) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + offsetDays * 86400000)); }
   const earliestDate = () => jstDate(1); // クール便は当日に届かないため、お届け希望日は明日以降
-  $('of-date').min = earliestDate();
+  $('date-choice').hidden = !allowDate;
+  $('of-date').disabled = !allowDate;
+  $('shipping-order').hidden = allowDate || !enabled();
+  if (allowDate) {
+    $('delivery-request').textContent = 'ご希望の配送日時';
+    $('of-date').min = earliestDate();
+  }
   function quantity(entry) {
     const raw = entry.input.value.trim();
     if (entry.input.validity.badInput) return null;
@@ -150,7 +160,7 @@
   }
   function validate() {
     if (!enabled()) { $('order-errors').textContent = stateText.shipping; return false; }
-    $('of-date').min = earliestDate();
+    if (allowDate) $('of-date').min = earliestDate();
     form.querySelectorAll('input, select, textarea').forEach(el => el.setCustomValidity(''));
     entries.forEach(e => { if (quantity(e) === null) e.input.setCustomValidity('数量は0〜30の整数で入力してください。'); });
     if (!totals().invalid && totals().count === 0) {
@@ -176,7 +186,7 @@
     else if (rHit && !addressMatches(rHit, recipientAddress())) $('of-raddr').setCustomValidity(zipMessage(rHit));
     const sHit = same() ? null : zipHit('of-szip');
     if (sHit && !addressMatches(sHit, sender('addr'), true)) $('of-saddr').setCustomValidity(zipMessage(sHit));
-    if (value('of-date') && value('of-date') < earliestDate()) $('of-date').setCustomValidity('お届け日は明日以降の日付をお選びください。');
+    if (allowDate && value('of-date') && value('of-date') < earliestDate()) $('of-date').setCustomValidity('お届け日は明日以降の日付をお選びください。');
     if (!form.checkValidity()) {
       const field = form.querySelector('input:invalid, select:invalid, textarea:invalid');
       const label = field.getAttribute('aria-label') || field.labels?.[0]?.textContent || '入力内容';
@@ -190,14 +200,14 @@
   }
   function build() {
     const result = totals();
-    const date = value('of-date');
+    const date = allowDate ? value('of-date') : '';
     const dateLabel = date ? date.split('-').map((s, i) => i ? Number(s) : s).join('/') : '指定なし';
     const lines = ['いちご兄弟農園 ' + (sale === 'preorder' ? 'ご予約希望' : 'ご注文希望'), '', '【ご注文内容】'];
     entries.forEach(e => { const q = quantity(e); if (q > 0) lines.push('・' + e.name + ' × ' + q + 'パック'); });
     lines.push('商品合計：' + yen(result.total) + '（税込・送料別）', '', '【お届け先】', 'お名前：' + value('of-rname'), 'お電話番号：' + value('of-rtel'), '郵便番号：' + value('of-rzip'), '住所（町名まで）：' + recipientAddress(), '番地：' + value('of-rblock'), '建物名：' + (value('of-rbldg') || 'なし'), '', '【ご依頼主（送り主）】');
     if (same()) lines.push('ご自宅用のため、農園（' + config.farmSender.name + '）から発送します');
     else lines.push('お名前：' + sender('name'), 'お電話番号：' + sender('tel'), '郵便番号：' + sender('zip'), '住所（町名まで）：' + sender('addr'), '番地：' + sender('block'), '建物名：' + (sender('bldg') || 'なし'));
-    lines.push('', '【配送のご希望】', 'お届け日：' + dateLabel, '時間帯：' + timeLabels[value('of-time')], 'お支払い方法：' + payLabels[value('of-pay')]);
+    lines.push('', '【配送のご希望】', allowDate ? 'お届け日：' + dateLabel : '発送：いちごの準備が整い次第、順次発送（日付指定なし）', '時間帯：' + timeLabels[value('of-time')], 'お支払い方法：' + payLabels[value('of-pay')]);
     if (value('of-pay') === 'bank') lines.push(bankInfo ? bankText : '※お振込先（楽天銀行）は、農園からのご注文確認のご連絡でお知らせします。');
     if (!same() && value('of-pay') === 'cod') lines.push('※代金引換のため、お届け先の受取人がお支払いします。');
     if (sale === 'preorder') lines.push('発送時期：' + config.reservationShipping);

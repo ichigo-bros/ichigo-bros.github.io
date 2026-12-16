@@ -433,7 +433,7 @@
 </head>
 <body>
 
-<div class="notice">🍓 今シーズンのいちごの販売は終了いたしました。次回は<strong>11月下旬〜6月上旬</strong>の販売を予定しています。どうぞお楽しみに！</div>
+<div class="notice">🍓 現在、天候不順によりいちごの収穫量が少ないため、発送日・お届け日のご指定は承っておりません。いちごの準備が整い次第、順番に発送させていただきます。</div>
 
 <header>
   <div class="header-inner">
@@ -609,7 +609,7 @@
     <div class="steps">
       <div class="step">
         <h4>ご希望内容をご連絡</h4>
-        <p>①発送元・発送先のご住所、お名前、お電話番号　②ご希望の配送日時　③ご希望の商品（例：レギュラーパック／とちあいか2・とちおとめ1・スカイベリー1）をお知らせください。</p>
+        <p>①発送元・発送先のご住所、お名前、お電話番号　②<span id="delivery-request">ご希望のお届け時間帯</span>　③ご希望の商品（例：レギュラーパック／とちあいか2・とちおとめ1・スカイベリー1）をお知らせください。</p>
       </div>
       <div class="step">
         <h4>合計金額のご確認</h4>
@@ -683,8 +683,11 @@
           <h5 class="of-sub">🚚 配送のご希望</h5>
           <div class="of-pair">
             <div>
-              <label for="of-date">ご希望お届け日</label>
-              <input id="of-date" type="date">
+              <p id="shipping-order" class="gift-note">順番に発送させていただきます。</p>
+              <div id="date-choice" hidden>
+                <label for="of-date">ご希望お届け日</label>
+                <input id="of-date" type="date" disabled>
+              </div>
             </div>
             <div>
               <label for="of-time">お届け時間帯</label>
@@ -850,9 +853,9 @@
   <p style="margin-top:24px; font-size:11.5px;">© いちご兄弟農園</p>
 </footer>
 
-<script src="site-config.js?v=20261202d" defer></script>
+<script src="site-config.js?v=20261216a" defer></script>
 <script src="shipping.js?v=20261202d" defer></script>
-<script src="site.js?v=20261213a" defer></script>
+<script src="site.js?v=20261216a" defer></script>
 <script src="gallery.js?v=20261202d" defer></script>
 
 </body>

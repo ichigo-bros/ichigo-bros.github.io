@@ -2,6 +2,8 @@
 window.FARM_CONFIG = {
   // selling: 販売中 / preorder: 予約受付 / paused: 休止中
   salesStatus: 'selling',
+  // 天候が回復し、お届け日の指定を再開するときは true に変更します。
+  allowDeliveryDate: false,
   reopening: '11月下旬〜6月上旬の販売を予定しています。',
   reservationShipping: '発送時期は、ご予約確認の際にお知らせします。',
   // 準備中の商品がある間、告知バーに添える案内。全商品の価格が確定したら空にしてください。
