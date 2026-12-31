@@ -26,9 +26,10 @@
   const sender = f => same() ? (config.farmSender[f] || '') : value('of-s' + f);
   const sale = ['selling', 'preorder'].includes(config.salesStatus) ? config.salesStatus : 'paused';
   const isPriced = p => Number.isFinite(p.price) && p.price >= 0;
-  const allPriced = config.products.every(isPriced);
-  const anyPriced = config.products.some(isPriced); // 準備中の商品があっても、価格の決まった商品は注文できる
-  const anyShippable = config.products.some(p => names[p.group] && isPriced(p)); // 配送フォームに出る商品の価格があるか（お徳用は直売限定のため数えない）
+  const isOrderable = p => isPriced(p) && !p.preparing; // preparing: true は価格を表示したまま「準備中」にして注文を止める
+  const allPriced = config.products.every(isOrderable);
+  const anyPriced = config.products.some(isOrderable); // 準備中の商品があっても、価格の決まった商品は注文できる
+  const anyShippable = config.products.some(p => names[p.group] && isOrderable(p)); // 配送フォームに出る商品の価格があるか（お徳用は直売限定のため数えない）
   const priceText = p => isPriced(p) ? yen(p.price) : '準備中';
   const enabled = () => sale !== 'paused' && anyShippable;
   const allowDate = config.allowDeliveryDate === true;
@@ -55,7 +56,7 @@
     const body = document.createElement('tbody');
     config.products.filter(p => p.group === table.dataset.priceGroup).forEach(p => {
       const tr = document.createElement('tr');
-      const label = document.createElement('td'); label.textContent = p.label;
+      const label = document.createElement('td'); label.textContent = p.label + (p.preparing ? '（準備中）' : '');
       const price = document.createElement('td'); price.className = 'yen'; price.textContent = (p.variants.length > 1 && isPriced(p) ? '各 ' : '') + priceText(p);
       tr.append(label, price); body.append(tr);
     });
@@ -68,12 +69,12 @@
     config.products.filter(p => p.group === group).forEach(p => p.variants.forEach((variant, index) => {
       const id = 'qty-' + p.id + '-' + index;
       const row = document.createElement('div'); row.className = 'of-row';
-      const label = document.createElement('label'); label.htmlFor = id; label.textContent = variant;
+      const label = document.createElement('label'); label.htmlFor = id; label.textContent = variant + (p.preparing ? '（準備中）' : '');
       const price = document.createElement('span'); price.className = 'of-price'; price.textContent = priceText(p);
       const input = document.createElement('input');
       input.id = id; input.type = 'number'; input.min = '0'; input.max = '30'; input.step = '1'; input.value = '0'; input.inputMode = 'numeric';
       input.setAttribute('aria-label', names[group] + '・' + variant + 'の数量（パック）');
-      if (!isPriced(p)) { input.disabled = true; row.style.opacity = '.55'; } // 準備中の商品は数量を入力できない
+      if (!isOrderable(p)) { input.disabled = true; row.style.opacity = '.55'; } // 準備中の商品は数量を入力できない
       row.append(label, price, input); fieldset.append(row);
       let choice;
       if (p.choices) {
@@ -81,7 +82,7 @@
         choice.setAttribute('aria-label', variant + 'の品種の組み合わせ');
         p.choices.forEach(text => choice.append(new Option(text, text)));
         choice.style.cssText = 'width:100%;min-height:44px;margin:0 0 14px;font:inherit;font-size:13px';
-        if (!isPriced(p)) { choice.disabled = true; choice.style.opacity = '.55'; }
+        if (!isOrderable(p)) { choice.disabled = true; choice.style.opacity = '.55'; }
         fieldset.append(choice);
       }
       entries.push({ input, product: p, get name() { return names[group] + '／' + variant + (choice ? '（' + choice.value + '）' : ''); } });
